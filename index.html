@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>NEON BREAKER</title>
+    <style>
+        body { margin: 0; background: #000; overflow: hidden; touch-action: none; font-family: sans-serif; }
+        canvas { display: block; }
+        #status {
+            position: absolute; top: 50%; width: 100%; text-align: center;
+            color: #0ff; font-size: 24px; pointer-events: none; text-shadow: 0 0 10px #0ff;
+        }
+    </style>
+</head>
+<body onmousedown="interact(event)" ontouchstart="interact(event)">
+
+    <div id="status">TAP ANYWHERE TO BOOT</div>
+    <canvas id="c"></canvas>
+
+    <script>
+        const canvas = document.getElementById('c');
+        const ctx = canvas.getContext('2d');
+        const status = document.getElementById('status');
+
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        let active = false;
+        let score = 0;
+        let paddle = { x: canvas.width / 2 - 50, y: canvas.height - 100, w: 100, h: 15 };
+        let ball = { x: 0, y: 0, vx: 0, vy: 0, r: 10 };
+        let bricks = [];
+
+        function initBricks() {
+            bricks = [];
+            const rows = 5;
+            const cols = 6;
+            const w = (canvas.width - 40) / cols;
+            for(let r=0; r<rows; r++) {
+                for(let c=0; c<cols; c++) {
+                    bricks.push({ x: 20 + c*w, y: 60 + r*35, w: w-5, h: 25, active: true, color: r });
+                }
+            }
+        }
+
+        function interact(e) {
+            if (!active) {
+                // START THE GAME
+                active = true;
+                score = 0;
+                status.innerText = "SCORE: 0";
+                ball.x = canvas.width / 2;
+                ball.y = canvas.height / 2;
+                ball.vx = 5;
+                ball.vy = 6;
+                initBricks();
+                requestAnimationFrame(loop);
+            }
+            // Update paddle position immediately on tap
+            updatePaddle(e);
+        }
+
+        // Paddle Control
+        function updatePaddle(e) {
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            paddle.x = clientX - paddle.w / 2;
+        }
+        window.onmousemove = updatePaddle;
+        window.ontouchmove = (e) => { updatePaddle(e); e.preventDefault(); };
+
+        function loop() {
+            if (!active) return;
+
+            // DRAW BACKGROUND
+            ctx.fillStyle = "rgba(0, 0, 0, 0.3)";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // BALL PHYSICS
+            ball.x += ball.vx;
+            ball.y += ball.vy;
+
+            // WALL BOUNCE
+            if (ball.x < 0 || ball.x > canvas.width) ball.vx *= -1;
+            if (ball.y < 0) ball.vy *= -1;
+
+            // PADDLE BOUNCE
+            if (ball.y + ball.r > paddle.y && ball.x > paddle.x && ball.x < paddle.x + paddle.w) {
+                ball.vy = -Math.abs(ball.vy);
+                // Aim the ball based on where it hits the paddle
+                ball.vx = (ball.x - (paddle.x + paddle.w / 2)) * 0.2;
+            }
+
+            // BRICK COLLISION
+            bricks.forEach(b => {
+                if (b.active && ball.x > b.x && ball.x < b.x + b.w && ball.y > b.y && ball.y < b.y + b.h) {
+                    b.active = false;
+                    ball.vy *= -1;
+                    score += 10;
+                    status.innerText = "SCORE: " + score;
+                }
+                if (b.active) {
+                    ctx.fillStyle = "hsl(" + (b.color * 50) + ", 100%, 50%)";
+                    ctx.fillRect(b.x, b.y, b.w, b.h);
+                }
+            });
+
+            // GAME OVER
+            if (ball.y > canvas.height) {
+                active = false;
+                status.innerText = "CRASHED! TAP TO REBOOT";
+            }
+
+            // DRAW PADDLE
+            ctx.fillStyle = "#0ff";
+            ctx.fillRect(paddle.x, paddle.y, paddle.w, paddle.h);
+
+            // DRAW BALL
+            ctx.fillStyle = "#fff";
+            ctx.beginPath();
+            ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
+            ctx.fill();
+
+            requestAnimationFrame(loop);
+        }
+    </script>
+</body>
+</html>
